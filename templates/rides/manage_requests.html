@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+
+{% block title %}Manage Requests - CarPool{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="fas fa-users"></i> Manage Ride Requests</h2>
+    <a href="{% url 'ride_detail' ride.pk %}" class="btn btn-secondary">
+        <i class="fas fa-arrow-left"></i> Back to Ride
+    </a>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header">
+        <h5>Ride Information</h5>
+    </div>
+    <div class="card-body">
+        <h6>{{ ride.pickup_location }} → {{ ride.drop_location }}</h6>
+        <p class="mb-0">
+            <i class="fas fa-calendar"></i> {{ ride.departure_date|date:"F d, Y" }} at {{ ride.departure_time|time:"g:i A" }}<br>
+            <i class="fas fa-users"></i> {{ ride.available_seats }}/{{ ride.total_seats }} seats available
+        </p>
+    </div>
+</div>
+
+{% if requests %}
+    <div class="row">
+        {% for request in requests %}
+            <div class="col-md-6 mb-4">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center mb-3">
+                            {% if request.passenger.profile_picture %}
+                                <img src="{{ request.passenger.profile_picture.url }}" class="rounded-circle me-3" width="50" height="50" alt="Passenger">
+                            {% else %}
+                                <i class="fas fa-user-circle fa-3x text-muted me-3"></i>
+                            {% endif %}
+                            <div>
+                                <h6 class="mb-1">{{ request.passenger.get_full_name }}</h6>
+                                <small class="text-muted">{{ request.passenger.get_role_display }}</small>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <strong>Seats Requested:</strong> {{ request.seats_requested }}<br>
+                            <strong>Requested:</strong> {{ request.created_at|timesince }} ago
+                        </div>
+                        
+                        {% if request.message %}
+                            <div class="mb-3">
+                                <strong>Message:</strong>
+                                <p class="text-muted small mt-1">{{ request.message }}</p>
+                            </div>
+                        {% endif %}
+                        
+                        <div class="d-flex gap-2">
+                            <form method="post" action="{% url 'handle_request' request.pk 'accept' %}" class="flex-fill">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-success w-100">
+                                    <i class="fas fa-check"></i> Accept
+                                </button>
+                            </form>
+                            <form method="post" action="{% url 'handle_request' request.pk 'reject' %}" class="flex-fill">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-outline-danger w-100">
+                                    <i class="fas fa-times"></i> Reject
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="text-center py-5">
+        <i class="fas fa-inbox fa-5x text-muted mb-3"></i>
+        <h4>No pending requests</h4>
+        <p class="text-muted">Requests will appear here when passengers are interested in your ride.</p>
+    </div>
+{% endif %}
+{% endblock %}

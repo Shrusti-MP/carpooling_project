@@ -1,0 +1,352 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - CarPool{% endblock %}
+
+{% block content %}
+{% if user_role == 'driver' %}
+    <!-- Driver Dashboard -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-tachometer-alt"></i> Driver Dashboard</h2>
+        <a href="{% url 'ride_create' %}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> Offer New Ride
+        </a>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-md-3 mb-3">
+            <div class="card bg-primary text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h4>{{ offered_rides_count }}</h4>
+                            <p class="mb-0">Rides Offered</p>
+                        </div>
+                        <div>
+                            <i class="fas fa-car fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card bg-success text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h4>{{ active_rides_count }}</h4>
+                            <p class="mb-0">Active Rides</p>
+                        </div>
+                        <div>
+                            <i class="fas fa-check-circle fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card bg-warning text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h4>{{ pending_verifications_count }}</h4>
+                            <p class="mb-0">Pending OTP</p>
+                        </div>
+                        <div>
+                            <i class="fas fa-key fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card bg-info text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h4>${{ total_earnings }}</h4>
+                            <p class="mb-0">Total Earnings</p>
+                        </div>
+                        <div>
+                            <i class="fas fa-rupee-sign fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if driver_rating.total > 0 %}
+        <div class="row mb-4">
+            <div class="col-md-12">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <h5><i class="fas fa-star text-warning"></i> Your Driver Rating</h5>
+                        <div class="d-flex align-items-center justify-content-center mb-2">
+                            {% for i in "12345" %}
+                                {% if forloop.counter <= driver_rating.average %}
+                                    <i class="fas fa-star text-warning fa-lg me-1"></i>
+                                {% else %}
+                                    <i class="far fa-star text-muted fa-lg me-1"></i>
+                                {% endif %}
+                            {% endfor %}
+                            <span class="h4 mb-0 ms-2">{{ driver_rating.average }}</span>
+                        </div>
+                        <small class="text-muted">Based on {{ driver_rating.total }} review{{ driver_rating.total|pluralize }}</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-car"></i> Recent Rides Offered</h5>
+                </div>
+                <div class="card-body">
+                    {% for ride in recent_rides %}
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div>
+                                <strong>{{ ride.pickup_location }} → {{ ride.drop_location }}</strong><br>
+                                <small class="text-muted">{{ ride.departure_date|date:"M d" }} - {{ ride.available_seats }}/{{ ride.total_seats }} seats</small>
+                            </div>
+                            <span class="badge bg-{{ ride.status|yesno:'success,danger,warning' }}">{{ ride.get_status_display }}</span>
+                        </div>
+                        {% if not forloop.last %}<hr>{% endif %}
+                    {% empty %}
+                        <p class="text-muted">No rides offered yet.</p>
+                    {% endfor %}
+                    
+                    {% if recent_rides %}
+                        <div class="mt-3">
+                            <a href="{% url 'my_rides' %}" class="btn btn-sm btn-outline-primary">View All</a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-key"></i> Pending OTP Verifications</h5>
+                </div>
+                <div class="card-body">
+                    {% for booking in pending_verifications %}
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div>
+                                <strong>{{ booking.passenger.get_full_name }}</strong><br>
+                                <small class="text-muted">{{ booking.ride.pickup_location }} → {{ booking.ride.drop_location }}</small><br>
+                                <small class="text-muted">{{ booking.seats_booked }} seat{{ booking.seats_booked|pluralize }} - ${{ booking.total_amount }}</small>
+                            </div>
+                            <div>
+                                <a href="{% url 'verify_otp' booking.pk %}" class="btn btn-sm btn-warning">
+                                    <i class="fas fa-key"></i> Verify OTP
+                                </a>
+                                {% if booking.status == 'confirmed' %}
+                                    <form method="post" action="{% url 'mark_ride_completed' booking.pk %}" class="d-inline mt-1">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-sm btn-success">
+                                            <i class="fas fa-check"></i> Complete
+                                        </button>
+                                    </form>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% if not forloop.last %}<hr>{% endif %}
+                    {% empty %}
+                        <p class="text-muted">No pending OTP verifications.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+{% else %}
+    <!-- Rider Dashboard -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-tachometer-alt"></i> Rider Dashboard</h2>
+        <a href="{% url 'ride_list' %}" class="btn btn-primary">
+            <i class="fas fa-search"></i> Find Rides
+        </a>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-md-3 mb-3">
+            <div class="card bg-primary text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h4>{{ user_bookings_count }}</h4>
+                            <p class="mb-0">Total Bookings</p>
+                        </div>
+                        <div>
+                            <i class="fas fa-ticket-alt fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card bg-warning text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h4>{{ pending_requests_count }}</h4>
+                            <p class="mb-0">Pending Requests</p>
+                        </div>
+                        <div>
+                            <i class="fas fa-clock fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card bg-info text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h4>{{ pending_otp_count }}</h4>
+                            <p class="mb-0">Awaiting Pickup</p>
+                        </div>
+                        <div>
+                            <i class="fas fa-key fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card bg-success text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h4>{{ confirmed_bookings_count }}</h4>
+                            <p class="mb-0">Confirmed Rides</p>
+                        </div>
+                        <div>
+                            <i class="fas fa-check-circle fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Feedback Reminder -->
+    {% if bookings_needing_feedback %}
+        <div class="row mb-4">
+            <div class="col-md-12">
+                <div class="alert alert-warning">
+                    <h5><i class="fas fa-star"></i> Feedback Needed</h5>
+                    <p class="mb-2">You have {{ bookings_needing_feedback|length }} completed ride{{ bookings_needing_feedback|length|pluralize }} waiting for your feedback:</p>
+                    <div class="d-flex flex-wrap gap-2">
+                        {% for booking in bookings_needing_feedback %}
+                            <a href="{% url 'give_feedback' booking.pk %}" class="btn btn-sm btn-warning">
+                                <i class="fas fa-star"></i> Rate {{ booking.ride.driver.get_full_name }}
+                            </a>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-ticket-alt"></i> Recent Bookings</h5>
+                </div>
+                <div class="card-body">
+                    {% for booking in recent_bookings %}
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div>
+                                <strong>{{ booking.ride.pickup_location }} → {{ booking.ride.drop_location }}</strong><br>
+                                <small class="text-muted">{{ booking.ride.departure_date|date:"M d" }} - ₹{{ booking.total_amount|floatformat:0 }}</small>
+                            </div>
+                            <div class="text-end">
+                                <span class="badge bg-{% if booking.status == 'confirmed' %}success{% elif booking.status == 'pending_otp' %}warning{% elif booking.status == 'completed' %}primary{% else %}danger{% endif %}">
+                                    {{ booking.get_status_display }}
+                                </span>
+                                {% if booking.status == 'pending_otp' %}
+                                    <br><small class="text-muted">OTP sent to email</small>
+                                {% elif booking.status == 'completed' %}
+                                    {% if not booking.feedback %}
+                                        <br><a href="{% url 'give_feedback' booking.pk %}" class="btn btn-xs btn-warning">
+                                            <i class="fas fa-star"></i> Rate
+                                        </a>
+                                    {% endif %}
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% if not forloop.last %}<hr>{% endif %}
+                    {% empty %}
+                        <p class="text-muted">No bookings yet.</p>
+                    {% endfor %}
+                    
+                    {% if recent_bookings %}
+                        <div class="mt-3">
+                            <a href="{% url 'my_rides' %}" class="btn btn-sm btn-outline-primary">View All</a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-clock"></i> Pending Requests</h5>
+                </div>
+                <div class="card-body">
+                    {% for request in pending_requests_list %}
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div>
+                                <strong>{{ request.ride.pickup_location }} → {{ request.ride.drop_location }}</strong><br>
+                                <small class="text-muted">{{ request.ride.departure_date|date:"M d" }} - {{ request.seats_requested }} seat{{ request.seats_requested|pluralize }}</small>
+                            </div>
+                            <span class="badge bg-warning">{{ request.get_status_display }}</span>
+                        </div>
+                        {% if not forloop.last %}<hr>{% endif %}
+                    {% empty %}
+                        <p class="text-muted">No pending requests.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endif %}
+
+<div class="row mt-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-body text-center">
+                <h5>Quick Actions</h5>
+                <div class="d-flex justify-content-center gap-3 mt-3 flex-wrap">
+                    {% if user_role == 'driver' %}
+                        <a href="{% url 'ride_create' %}" class="btn btn-primary">
+                            <i class="fas fa-plus"></i> Offer New Ride
+                        </a>
+                        <a href="{% url 'my_rides' %}" class="btn btn-outline-primary">
+                            <i class="fas fa-history"></i> Manage My Rides
+                        </a>
+                    {% else %}
+                        <a href="{% url 'ride_list' %}" class="btn btn-primary">
+                            <i class="fas fa-search"></i> Find Rides
+                        </a>
+                        <a href="{% url 'my_rides' %}" class="btn btn-outline-primary">
+                            <i class="fas fa-history"></i> My Bookings
+                        </a>
+                    {% endif %}
+                    <a href="{% url 'profile' %}" class="btn btn-outline-secondary">
+                        <i class="fas fa-user"></i> Profile Settings
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

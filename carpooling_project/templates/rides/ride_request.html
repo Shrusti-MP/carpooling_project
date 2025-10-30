@@ -1,0 +1,225 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}Request Ride - CarPool{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+    #routeMap {
+        height: 300px;
+        border-radius: 8px;
+        margin: 20px 0;
+    }
+    .map-container {
+        border: 2px solid #e9ecef;
+        border-radius: 10px;
+        padding: 15px;
+        background: #f8f9fa;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h4><i class="fas fa-hand-paper"></i> Request to Join Ride</h4>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info">
+                    <h5>{{ ride.pickup_location }} → {{ ride.drop_location }}</h5>
+                    <p class="mb-0">
+                        <strong>Date:</strong> {{ ride.departure_date|date:"F d, Y" }} at {{ ride.departure_time|time:"g:i A" }}<br>
+                        <strong>Price:</strong> ${{ ride.price_per_seat }} per seat<br>
+                        <strong>Available Seats:</strong> {{ ride.available_seats }}
+                    </p>
+                </div>
+                
+                <!-- Route Map -->
+                <div class="map-container mb-4">
+                    <h6><i class="fas fa-map"></i> Route Preview</h6>
+                    <div id="routeMap"></div>
+                    <small class="text-muted">
+                        <i class="fas fa-info-circle"></i> 
+                        Green marker: Pickup location | Red marker: Drop-off location
+                    </small>
+                </div>
+                
+                <form method="post">
+                    {% csrf_token %}
+                    {{ form|crispy }}
+                    
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-paper-plane"></i> Send Request
+                        </button>
+                        <a href="{% url 'ride_detail' ride.pk %}" class="btn btn-secondary">
+                            <i class="fas fa-arrow-left"></i> Back
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize map
+    const map = L.map('routeMap').setView([40.7128, -74.0060], 10); // Default to NYC
+    
+    // Add OpenStreetMap tiles
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+    
+    // Get coordinates from ride data (if available)
+    const pickupLat = {{ ride.pickup_latitude|default:"null" }};
+    const pickupLng = {{ ride.pickup_longitude|default:"null" }};
+    const dropLat = {{ ride.drop_latitude|default:"null" }};
+    const dropLng = {{ ride.drop_longitude|default:"null" }};
+    
+    if (pickupLat && pickupLng && dropLat && dropLng) {
+        // Add pickup marker (green)
+        const pickupMarker = L.marker([pickupLat, pickupLng], {
+            icon: L.icon({
+                iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png',
+                shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+                iconSize: [25, 41],
+                iconAnchor: [12, 41],
+                popupAnchor: [1, -34],
+                shadowSize: [41, 41]
+            })
+        }).addTo(map);
+        
+        // Add drop-off marker (red)
+        const dropMarker = L.marker([dropLat, dropLng], {
+            icon: L.icon({
+                iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
+                shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+                iconSize: [25, 41],
+                iconAnchor: [12, 41],
+                popupAnchor: [1, -34],
+                shadowSize: [41, 41]
+            })
+        }).addTo(map);
+        
+        // Add popups
+        pickupMarker.bindPopup(`<b>Pickup:</b><br>{{ ride.pickup_location }}`);
+        dropMarker.bindPopup(`<b>Drop-off:</b><br>{{ ride.drop_location }}`);
+        
+        // Draw route line
+        const routeLine = L.polyline([
+            [pickupLat, pickupLng],
+            [dropLat, dropLng]
+        ], {
+            color: '#007bff',
+            weight: 4,
+            opacity: 0.7,
+            dashArray: '10, 5'
+        }).addTo(map);
+        
+        // Fit map to show both markers
+        const group = new L.featureGroup([pickupMarker, dropMarker]);
+        map.fitBounds(group.getBounds().pad(0.1));
+    } else {
+        // Fallback: try to geocode the locations
+        geocodeAndShowRoute();
+    }
+    
+    async function geocodeAndShowRoute() {
+        try {
+            const pickupLocation = "{{ ride.pickup_location }}";
+            const dropLocation = "{{ ride.drop_location }}";
+            
+            // Geocode pickup location
+            const pickupResponse = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(pickupLocation)}&limit=1`);
+            const pickupData = await pickupResponse.json();
+            
+            // Geocode drop location
+            const dropResponse = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(dropLocation)}&limit=1`);
+            const dropData = await dropResponse.json();
+            
+            if (pickupData.length > 0 && dropData.length > 0) {
+                const pickupLat = parseFloat(pickupData[0].lat);
+                const pickupLng = parseFloat(pickupData[0].lon);
+                const dropLat = parseFloat(dropData[0].lat);
+                const dropLng = parseFloat(dropData[0].lon);
+                
+                // Add markers and route
+                const pickupMarker = L.marker([pickupLat, pickupLng], {
+                    icon: L.icon({
+                        iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png',
+                        shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+                        iconSize: [25, 41],
+                        iconAnchor: [12, 41],
+                        popupAnchor: [1, -34],
+                        shadowSize: [41, 41]
+                    })
+                }).addTo(map);
+                
+                const dropMarker = L.marker([dropLat, dropLng], {
+                    icon: L.icon({
+                        iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
+                        shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+                        iconSize: [25, 41],
+                        iconAnchor: [12, 41],
+                        popupAnchor: [1, -34],
+                        shadowSize: [41, 41]
+                    })
+                }).addTo(map);
+                
+                pickupMarker.bindPopup(`<b>Pickup:</b><br>${pickupLocation}`);
+                dropMarker.bindPopup(`<b>Drop-off:</b><br>${dropLocation}`);
+                
+                // Draw route line
+                getActualRoute([pickupLat, pickupLng], [dropLat, dropLng]);
+                
+                // Fit map to show both markers
+                const group = new L.featureGroup([pickupMarker, dropMarker]);
+                map.fitBounds(group.getBounds().pad(0.1));
+            }
+        } catch (error) {
+            console.log('Could not load route map:', error);
+        }
+    }
+    
+    // Function to get actual street route
+    async function getActualRoute(start, end) {
+        try {
+            const response = await fetch(`https://router.project-osrm.org/route/v1/driving/${start[1]},${start[0]};${end[1]},${end[0]}?overview=full&geometries=geojson`);
+            const data = await response.json();
+            
+            if (data.routes && data.routes.length > 0) {
+                const route = data.routes[0];
+                const coordinates = route.geometry.coordinates.map(coord => [coord[1], coord[0]]);
+                
+                // Add route line following actual streets
+                const routeLine = L.polyline(coordinates, {
+                    color: '#28a745',
+                    weight: 5,
+                    opacity: 0.8
+                }).addTo(map);
+                
+                // Add route info
+                const distance = (route.distance / 1000).toFixed(1);
+                const duration = Math.round(route.duration / 60);
+                routeLine.bindPopup(`<b>Route Info:</b><br>Distance: ${distance} km<br>Duration: ${duration} minutes`);
+            }
+        } catch (error) {
+            console.log('Using direct line fallback');
+            // Fallback to direct line
+            L.polyline([start, end], {
+                color: '#007bff',
+                weight: 4,
+                opacity: 0.7,
+                dashArray: '10, 5'
+            }).addTo(map);
+        }
+    }
+});
+</script>
+{% endblock %}

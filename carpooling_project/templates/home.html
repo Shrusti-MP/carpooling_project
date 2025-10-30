@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% load static %}
+{% static 'carpooling_project\static\images\background.jpg' %}
+{% block content %}
+<style>
+    body {
+        background-image: url("{% static 'images/background.jpg' %}");
+        background-size: cover;
+        background-position: center;
+        background-repeat: no-repeat;
+        background-attachment: fixed;
+    }
+
+    .overlay {
+        background-color: #f8f9fa;
+        padding: 2rem;
+        border-radius: 10px;
+    }
+</style>
+
+<div class="overlay mt-4 mb-5">
+    <div class="hero-section bg-primary text-white py-5 mb-5 rounded">
+    <div class="container">
+        <div class="row align-items-center">
+            <div class="col-lg-6">
+                <div class="hero-overlay p-4 rounded">
+                    <h1 class="display-4 fw-bold mb-4">Share Your Journey</h1>
+                    <p class="lead mb-4">Connect with travelers, save money, and reduce your carbon footprint with our reliable ride-sharing platform.</p>
+                    <div class="d-flex gap-3">
+                        <a href="{% url 'ride_list' %}" class="btn btn-light btn-lg">
+                            <i class="fas fa-search"></i> Find a Ride
+                        </a>
+                        {% if user.is_authenticated %}
+                            <a href="{% url 'ride_create' %}" class="btn btn-outline-light btn-lg">
+                                <i class="fas fa-plus"></i> Offer a Ride
+                            </a>
+                        {% else %}
+                            <a href="{% url 'signup' %}" class="btn btn-outline-light btn-lg">
+                                <i class="fas fa-user-plus"></i> Join Now
+                            </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6 text-center">
+                <i class="fas fa-car-side fa-10x opacity-75"></i>
+            </div>
+        </div>
+    </div>
+</div>
+
+    <div class="row mb-5">
+        <div class="col-lg-4 mb-4">
+            <div class="card h-100 shadow-sm">
+                <div class="card-body text-center">
+                    <i class="fas fa-dollar-sign fa-3x text-success mb-3"></i>
+                    <h5 class="card-title">Save Money</h5>
+                    <p class="card-text">Share travel costs and make your journey more affordable while meeting new people.</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4 mb-4">
+            <div class="card h-100 shadow-sm">
+                <div class="card-body text-center">
+                    <i class="fas fa-leaf fa-3x text-success mb-3"></i>
+                    <h5 class="card-title">Go Green</h5>
+                    <p class="card-text">Reduce your carbon footprint by sharing rides and contributing to a sustainable future.</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4 mb-4">
+            <div class="card h-100 shadow-sm">
+                <div class="card-body text-center">
+                    <i class="fas fa-users fa-3x text-primary mb-3"></i>
+                    <h5 class="card-title">Meet People</h5>
+                    <p class="card-text">Connect with like-minded travelers and build a community of trusted ride partners.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if not user.is_authenticated %}
+    <div class="row">
+        <div class="col-lg-12">
+            <div class="card bg-light">
+                <div class="card-body text-center py-5">
+                    <h3 class="mb-4">Ready to Start Your Journey?</h3>
+                    <p class="lead mb-4">Join thousands of users who trust CarPool for their daily commute and long-distance travel.</p>
+                    <a href="{% url 'signup' %}" class="btn btn-primary btn-lg me-3">
+                        <i class="fas fa-user-plus"></i> Create Account
+                    </a>
+                    <a href="{% url 'login' %}" class="btn btn-outline-primary btn-lg">
+                        <i class="fas fa-sign-in-alt"></i> Login
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,176 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ ride.pickup_location }} to {{ ride.drop_location }} - CarPool{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0">
+                        <i class="fas fa-route"></i> Ride Details
+                    </h4>
+                    <span class="badge bg-{{ ride.status|yesno:'success,danger,warning' }} fs-6">
+                        {{ ride.get_status_display }}
+                    </span>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="row mb-4">
+                    <div class="col-md-12">
+                        <div class="route-info p-3 bg-light rounded">
+                            <div class="d-flex align-items-center justify-content-between">
+                                <div class="text-center">
+                                    <i class="fas fa-map-marker-alt fa-2x text-success mb-2"></i>
+                                    <h5>{{ ride.pickup_location }}</h5>
+                                    <small class="text-muted">Pickup</small>
+                                </div>
+                                <div class="flex-grow-1 text-center">
+                                    <i class="fas fa-arrow-right fa-2x text-primary"></i>
+                                    <div class="mt-2">
+                                        <small class="text-muted">{{ ride.departure_date|date:"M d, Y" }} at {{ ride.departure_time|time:"g:i A" }}</small>
+                                    </div>
+                                </div>
+                                <div class="text-center">
+                                    <i class="fas fa-map-marker-alt fa-2x text-danger mb-2"></i>
+                                    <h5>{{ ride.drop_location }}</h5>
+                                    <small class="text-muted">Destination</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="row mb-3">
+                    <div class="col-md-3">
+                        <strong>Price per Seat</strong><br>
+                        <span class="h4 text-primary">{{ ride.price_per_seat_formatted }}</span>
+                    </div>
+                    <div class="col-md-3">
+                        <strong>Available Seats</strong><br>
+                        <span class="badge bg-{% if ride.available_seats > 2 %}success{% elif ride.available_seats > 0 %}warning{% else %}danger{% endif %} fs-6">
+                            {{ ride.available_seats }}/{{ ride.total_seats }}
+                        </span>
+                    </div>
+                    <div class="col-md-3">
+                        <strong>Car Model</strong><br>
+                        {{ ride.car_model|default:"Not specified" }}
+                    </div>
+                    <div class="col-md-3">
+                        <strong>Posted</strong><br>
+                        {{ ride.created_at|timesince }} ago
+                    </div>
+                </div>
+                
+                {% if ride.description %}
+                    <div class="mb-3">
+                        <strong>Description</strong>
+                        <p class="mt-2">{{ ride.description }}</p>
+                    </div>
+                {% endif %}
+                
+                {% if user.is_authenticated and user != ride.driver %}
+                    <div class="mt-4">
+                        {% if user_booking %}
+                            <div class="alert alert-success">
+                                <i class="fas fa-check-circle"></i> You have booked this ride ({{ user_booking.seats_booked }} seats).
+                                <form method="post" action="{% url 'cancel_booking' user_booking.pk %}" class="d-inline ms-2">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Are you sure you want to cancel this booking?')">
+                                        <i class="fas fa-times"></i> Cancel Booking
+                                    </button>
+                                </form>
+                            </div>
+                        {% elif user_request %}
+                            <div class="alert alert-info">
+                                <i class="fas fa-clock"></i> Your request is {{ user_request.get_status_display|lower }}.
+                            </div>
+                        {% elif ride.available_seats > 0 %}
+                            <a href="{% url 'ride_request' ride.pk %}" class="btn btn-primary btn-lg">
+                                <i class="fas fa-hand-paper"></i> Request to Join
+                            </a>
+                        {% else %}
+                            <div class="alert alert-warning">
+                                <i class="fas fa-exclamation-triangle"></i> This ride is fully booked.
+                            </div>
+                        {% endif %}
+                    </div>
+                {% elif user == ride.driver %}
+                    <div class="mt-4">
+                        <a href="{% url 'manage_requests' ride.pk %}" class="btn btn-primary">
+                            <i class="fas fa-users"></i> Manage Requests
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-user"></i> Driver</h5>
+            </div>
+            <div class="card-body text-center">
+                {% if ride.driver.profile_picture %}
+                    <img src="{{ ride.driver.profile_picture.url }}" class="rounded-circle mb-3" width="80" height="80" alt="Driver">
+                {% else %}
+                    <i class="fas fa-user-circle fa-5x text-muted mb-3"></i>
+                {% endif %}
+                <h5>{{ ride.driver.get_full_name }}</h5>
+                <p class="text-muted">{{ ride.driver.get_role_display }}</p>
+                {% if ride.driver.phone_number %}
+                    <p><i class="fas fa-phone"></i> {{ ride.driver.phone_number }}</p>
+                {% endif %}
+                
+                <!-- Driver Rating -->
+                {% if driver_rating.total > 0 %}
+                    <div class="mt-3">
+                        <div class="d-flex align-items-center justify-content-center">
+                            <div class="me-2">
+                                {% for i in "12345" %}
+                                    {% if forloop.counter <= driver_rating.average %}
+                                        <i class="fas fa-star text-warning"></i>
+                                    {% else %}
+                                        <i class="far fa-star text-muted"></i>
+                                    {% endif %}
+                                {% endfor %}
+                            </div>
+                            <span class="fw-bold">{{ driver_rating.average }}</span>
+                        </div>
+                        <small class="text-muted d-block text-center">
+                            Based on {{ driver_rating.total }} review{{ driver_rating.total|pluralize }}
+                        </small>
+                    </div>
+                {% else %}
+                    <div class="mt-3 text-center">
+                        <small class="text-muted">No ratings yet</small>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        {% if ride.requests.exists %}
+            <div class="card mt-3">
+                <div class="card-header">
+                    <h6><i class="fas fa-users"></i> Other Passengers</h6>
+                </div>
+                <div class="card-body">
+                    {% for booking in ride.bookings.all %}
+                        {% if booking.status == 'confirmed' %}
+                            <div class="d-flex align-items-center mb-2">
+                                <i class="fas fa-user-circle fa-2x text-muted me-2"></i>
+                                <div>
+                                    <strong>{{ booking.passenger.get_full_name }}</strong><br>
+                                    <small class="text-muted">{{ booking.seats_booked }} seat{{ booking.seats_booked|pluralize }}</small>
+                                </div>
+                            </div>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

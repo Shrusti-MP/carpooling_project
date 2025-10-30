@@ -1,0 +1,145 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}Find Rides - CarPool{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="fas fa-search"></i> Find Rides</h2>
+    {% if user.is_authenticated %}
+        <a href="{% url 'ride_create' %}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> Offer a Ride
+        </a>
+    {% endif %}
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-3">
+                {{ form.pickup_location|as_crispy_field }}
+            </div>
+            <div class="col-md-3">
+                {{ form.drop_location|as_crispy_field }}
+            </div>
+            <div class="col-md-2">
+                {{ form.departure_date|as_crispy_field }}
+            </div>
+            <div class="col-md-2">
+                {{ form.min_seats|as_crispy_field }}
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="fas fa-search"></i> Search
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if rides %}
+    <div class="row">
+        {% for ride in rides %}
+            <div class="col-md-6 mb-4">
+                <div class="card ride-card h-100">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start mb-3">
+                            <div>
+                                <h5 class="card-title mb-1">
+                                    <i class="fas fa-map-marker-alt text-success"></i> {{ ride.pickup_location }}
+                                    <i class="fas fa-arrow-right mx-2 text-muted"></i>
+                                    <i class="fas fa-map-marker-alt text-danger"></i> {{ ride.drop_location }}
+                                </h5>
+                                <small class="text-muted">
+                                    by {{ ride.driver.get_full_name }} 
+                                    <span class="badge bg-{{ ride.driver.role|yesno:'primary,success,info' }}">{{ ride.driver.get_role_display }}</span>
+                                </small>
+                            </div>
+                            <div class="text-end">
+                                <div class="h5 text-primary mb-0">{{ ride.price_per_seat_formatted }}</div>
+                                <small class="text-muted">per seat</small>
+                            </div>
+                        </div>
+                        
+                        <div class="row mb-3">
+                            <div class="col-6">
+                                <small class="text-muted d-block">Date & Time</small>
+                                <strong>{{ ride.departure_date|date:"M d, Y" }}</strong><br>
+                                <strong>{{ ride.departure_time|time:"g:i A" }}</strong>
+                            </div>
+                            <div class="col-6">
+                                <small class="text-muted d-block">Available Seats</small>
+                                <span class="badge bg-{% if ride.available_seats > 2 %}success{% elif ride.available_seats > 0 %}warning{% else %}danger{% endif %} fs-6">
+                                    {{ ride.available_seats }}/{{ ride.total_seats }}
+                                </span>
+                            </div>
+                        </div>
+                        
+                        {% if ride.car_model %}
+                            <div class="mb-2">
+                                <i class="fas fa-car text-muted"></i>
+                                <small class="text-muted">{{ ride.car_model }}</small>
+                            </div>
+                        {% endif %}
+                        
+                        {% if ride.description %}
+                            <p class="card-text text-muted small">{{ ride.description|truncatewords:15 }}</p>
+                        {% endif %}
+                    </div>
+                    <div class="card-footer bg-transparent">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <small class="text-muted">
+                                <i class="fas fa-clock"></i> {{ ride.created_at|timesince }} ago
+                            </small>
+                            <a href="{% url 'ride_detail' ride.pk %}" class="btn btn-outline-primary btn-sm">
+                                <i class="fas fa-eye"></i> View Details
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+    
+    {% if page_obj.has_other_pages %}
+        <nav aria-label="Page navigation">
+            <ul class="pagination justify-content-center">
+                {% if page_obj.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.previous_page_number }}">Previous</a>
+                    </li>
+                {% endif %}
+                
+                {% for num in page_obj.paginator.page_range %}
+                    {% if page_obj.number == num %}
+                        <li class="page-item active">
+                            <span class="page-link">{{ num }}</span>
+                        </li>
+                    {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ num }}">{{ num }}</a>
+                        </li>
+                    {% endif %}
+                {% endfor %}
+                
+                {% if page_obj.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.next_page_number }}">Next</a>
+                    </li>
+                {% endif %}
+            </ul>
+        </nav>
+    {% endif %}
+{% else %}
+    <div class="text-center py-5">
+        <i class="fas fa-car fa-5x text-muted mb-3"></i>
+        <h4>No rides found</h4>
+        <p class="text-muted">Try adjusting your search criteria or check back later.</p>
+        {% if user.is_authenticated %}
+            <a href="{% url 'ride_create' %}" class="btn btn-primary">
+                <i class="fas fa-plus"></i> Offer the First Ride
+            </a>
+        {% endif %}
+    </div>
+{% endif %}
+{% endblock %}

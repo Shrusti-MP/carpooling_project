@@ -1,0 +1,197 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}Verify OTP - CarPool{% endblock %}
+
+{% block extra_css %}
+<style>
+    .otp-container {
+        max-width: 500px;
+        margin: 0 auto;
+    }
+    .otp-input {
+        font-size: 2rem;
+        letter-spacing: 0.5rem;
+        text-align: center;
+        font-weight: bold;
+    }
+    .ride-info-card {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border-radius: 15px;
+    }
+    .passenger-info {
+        background: #f8f9fa;
+        border-radius: 10px;
+        padding: 1rem;
+    }
+    .timer-display {
+        font-size: 1.2rem;
+        font-weight: bold;
+    }
+    .expired {
+        color: #dc3545;
+    }
+    .valid {
+        color: #28a745;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="otp-container">
+    <div class="card shadow-lg">
+        <div class="card-header bg-primary text-white text-center">
+            <h4><i class="fas fa-key"></i> OTP Verification</h4>
+            <p class="mb-0">Verify rider's OTP to confirm pickup</p>
+        </div>
+        
+        <div class="card-body">
+            <!-- Ride Information -->
+            <div class="ride-info-card p-3 mb-4">
+                <div class="row align-items-center">
+                    <div class="col-md-8">
+                        <h5 class="mb-1">
+                            <i class="fas fa-route"></i> {{ booking.ride.pickup_location }} → {{ booking.ride.drop_location }}
+                        </h5>
+                        <p class="mb-0">
+                            <i class="fas fa-calendar"></i> {{ booking.ride.departure_date|date:"F d, Y" }} at {{ booking.ride.departure_time|time:"g:i A" }}
+                        </p>
+                    </div>
+                    <div class="col-md-4 text-end">
+                        <div class="h4 mb-0">₹{{ booking.total_amount|floatformat:0 }}</div>
+                        <small>{{ booking.seats_booked }} seat{{ booking.seats_booked|pluralize }}</small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Passenger Information -->
+            <div class="passenger-info mb-4">
+                <h6><i class="fas fa-user"></i> Passenger Details</h6>
+                <div class="row">
+                    <div class="col-md-6">
+                        <strong>Name:</strong> {{ booking.passenger.get_full_name }}<br>
+                        <strong>Email:</strong> {{ booking.passenger.email }}
+                    </div>
+                    <div class="col-md-6">
+                        {% if booking.passenger.phone_number %}
+                            <strong>Phone:</strong> {{ booking.passenger.phone_number }}<br>
+                        {% endif %}
+                        <strong>Booked:</strong> {{ booking.booking_date|timesince }} ago
+                    </div>
+                </div>
+            </div>
+
+            <!-- OTP Status -->
+            <div class="text-center mb-4">
+                {% if otp_valid %}
+                    <div class="alert alert-success">
+                        <i class="fas fa-clock"></i> OTP is valid
+                        <div class="timer-display valid" id="timer">
+                            Time remaining: <span id="countdown"></span>
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="alert alert-danger">
+                        <i class="fas fa-exclamation-triangle"></i> OTP has expired
+                        <div class="mt-2">
+                            <a href="{% url 'resend_otp' booking.pk %}" class="btn btn-warning btn-sm">
+                                <i class="fas fa-redo"></i> Resend OTP
+                            </a>
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+
+            <!-- OTP Form -->
+            {% if otp_valid %}
+                <form method="post" class="text-center">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label for="{{ form.otp_code.id_for_label }}" class="form-label">
+                            <strong>Ask the rider for their 6-digit OTP:</strong>
+                        </label>
+                        {{ form.otp_code }}
+                        {% if form.otp_code.help_text %}
+                            <div class="form-text">{{ form.otp_code.help_text }}</div>
+                        {% endif %}
+                        {% if form.otp_code.errors %}
+                            <div class="text-danger">
+                                {% for error in form.otp_code.errors %}
+                                    <small>{{ error }}</small>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-success btn-lg">
+                            <i class="fas fa-check"></i> Verify OTP & Confirm Pickup
+                        </button>
+                    </div>
+                </form>
+            {% endif %}
+
+            <div class="text-center mt-3">
+                <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">
+                    <i class="fas fa-arrow-left"></i> Back to Dashboard
+                </a>
+                {% if otp_valid %}
+                    <a href="{% url 'resend_otp' booking.pk %}" class="btn btn-outline-warning ms-2">
+                        <i class="fas fa-redo"></i> Resend OTP
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    {% if otp_valid and booking.otp_generated_at %}
+        // Calculate remaining time
+        const otpGeneratedAt = new Date('{{ booking.otp_generated_at|date:"c" }}');
+        const expiryTime = new Date(otpGeneratedAt.getTime() + 5 * 60 * 1000); // 5 minutes
+        
+        function updateCountdown() {
+            const now = new Date();
+            const timeLeft = expiryTime - now;
+            
+            if (timeLeft <= 0) {
+                document.getElementById('countdown').textContent = 'Expired';
+                document.getElementById('timer').className = 'timer-display expired';
+                // Optionally reload the page to show expired state
+                setTimeout(() => location.reload(), 1000);
+                return;
+            }
+            
+            const minutes = Math.floor(timeLeft / 60000);
+            const seconds = Math.floor((timeLeft % 60000) / 1000);
+            
+            document.getElementById('countdown').textContent = 
+                `${minutes}:${seconds.toString().padStart(2, '0')}`;
+        }
+        
+        // Update countdown every second
+        updateCountdown();
+        setInterval(updateCountdown, 1000);
+    {% endif %}
+    
+    // Auto-focus on OTP input
+    const otpInput = document.querySelector('input[name="otp_code"]');
+    if (otpInput) {
+        otpInput.focus();
+        
+        // Auto-submit when 6 digits are entered
+        otpInput.addEventListener('input', function() {
+            if (this.value.length === 6) {
+                // Small delay to allow user to see the complete input
+                setTimeout(() => {
+                    this.form.submit();
+                }, 500);
+            }
+        });
+    }
+});
+</script>
+{% endblock %}
